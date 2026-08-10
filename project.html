@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Well-Being & Burnout Monitor</title>
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --secondary: #818CF8;
+            --bg-color: #F3F4F6;
+            --card-bg: #FFFFFF;
+            --text-dark: #1F2937;
+            --text-muted: #6B7280;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-dark); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: 250px; background-color: var(--card-bg); padding: 20px; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+        .sidebar h2 { font-size: 1.2rem; color: var(--primary); margin-bottom: 30px; }
+        .nav-link { display: block; padding: 12px 15px; margin-bottom: 10px; border-radius: 8px; cursor: pointer; color: var(--text-muted); text-decoration: none; font-weight: 500; transition: all 0.3s; }
+        .nav-link:hover, .nav-link.active { background-color: var(--primary); color: white; }
+
+        /* Main Content */
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; }
+        .section { display: none; }
+        .section.active { display: block; }
+        
+        h1 { margin-bottom: 20px; color: var(--text-dark); }
+        .card { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        /* Grid Layouts */
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+
+        /* Forms & Inputs */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9rem; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 1rem; }
+        button { background-color: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 1rem; transition: background 0.3s; }
+        button:hover { background-color: #4338CA; }
+
+        /* Stats & Badges */
+        .stat-box { text-align: center; padding: 20px; border-radius: 10px; background: #F9FAFB; border: 1px solid #E5E7EB; }
+        .stat-value { font-size: 2rem; font-weight: bold; color: var(--primary); }
+        
+        .status-badge { display: inline-block; padding: 5px 12px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; color: white; }
+        .status-healthy { background-color: var(--success); }
+        .status-moderate { background-color: var(--warning); }
+        .status-high { background-color: var(--danger); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #E5E7EB; }
+        th { background-color: #F9FAFB; }
+
+        #recommendationBox { padding: 15px; border-left: 4px solid var(--primary); background: #EEF2FF; border-radius: 4px; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar Navigation -->
+    <div class="sidebar">
+        <h2>🧠 Well-Being Monitor</h2>
+        <div class="nav-link active" onclick="switchTab('dashboard')">📊 Dashboard</div>
+        <div class="nav-link" onclick="switchTab('checkin')">📝 Daily Check-In</div>
+        <div class="nav-link" onclick="switchTab('analytics')">📈 Analytics & History</div>
+        <div class="nav-link" onclick="switchTab('profile')">👤 Profile & Settings</div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="main-content">
+        
+        <!-- DASHBOARD SECTION -->
+        <div id="dashboard" class="section active">
+            <h1>Welcome Back, <span id="dashName">Student</span>!</h1>
+            
+            <div class="grid-3">
+                <div class="card stat-box">
+                    <h3>Burnout Risk</h3>
+                    <div id="dashStatus" class="status-badge status-healthy" style="margin: 10px 0;">Healthy</div>
+                    <div class="stat-value" id="dashScore">0%</div>
+                </div>
+                <div class="card stat-box">
+                    <h3>Current Streak</h3>
+                    <div class="stat-value">🔥 <span id="dashStreak">0</span> Days</div>
+                </div>
+                <div class="card stat-box">
+                    <h3>Latest Mood</h3>
+                    <div class="stat-value" id="dashMood">😐</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>Insights & Recommendations</h3>
+                <div id="recommendationBox">Complete your first check-in to receive personalized insights!</div>
+            </div>
+        </div>
+
+        <!-- DAILY CHECK-IN SECTION -->
+        <div id="checkin" class="section">
+            <h1>Daily Check-In</h1>
+            <div class="card">
+                <form id="checkInForm">
+                    <div class="grid-2">
+                        <div class="form-group">
+                            <label>Mood Today</label>
+                            <select id="mood" required>
+                                <option value="Great 😄">Great 😄</option>
+                                <option value="Good 🙂">Good 🙂</option>
+                                <option value="Okay 😐">Okay 😐</option>
+                                <option value="Stressed 😫">Stressed 😫</option>
+                                <option value="Exhausted 😵">Exhausted 😵</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Stress Level (1-10)</label>
+                            <input type="number" id="stress" min="1" max="10" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Sleep Duration (Hours)</label>
+                            <input type="number" id="sleep" min="0" max="24" step="0.5" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Study Duration (Hours)</label>
+                            <input type="number" id="study" min="0" max="24" step="0.5" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Motivation Level (1-10)</label>
+                            <input type="number" id="motivation" min="1" max="10" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Additional Notes / Journal</label>
+                        <textarea id="notes" rows="3" placeholder="How are you feeling today?"></textarea>
+                    </div>
+                    <button type="submit">Save Check-In</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ANALYTICS SECTION -->
+        <div id="analytics" class="section">
+            <h1>Analytics & History</h1>
+            <div class="card">
+                <h3>Stress vs Motivation Trend</h3>
+                <canvas id="trendChart" height="100"></canvas>
+            </div>
+            
+            <div class="card">
+                <h3>Check-In History</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Mood</th>
+                            <th>Stress</th>
+                            <th>Sleep (hrs)</th>
+                            <th>Study (hrs)</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <!-- History rows will be populated here by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PROFILE SECTION -->
+        <div id="profile" class="section">
+            <h1>Profile Settings</h1>
+            <div class="card">
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="profName" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label>Course / Major</label>
+                    <input type="text" id="profCourse" placeholder="e.g., Computer Science">
+                </div>
+                <div class="form-group">
+                    <label>Academic Year</label>
+                    <input type="text" id="profYear" placeholder="e.g., Sophomore">
+                </div>
+                <button onclick="saveProfile()">Save Profile</button>
+            </div>
+
+            <div class="card">
+                <h3>Data Management</h3>
+                <p style="margin-bottom: 15px; color: var(--text-muted);">Export your data for your records or clear it to start fresh.</p>
+                <button onclick="exportDataJSON()" style="background: var(--success);">Download JSON Data</button>
+                <button onclick="clearData()" style="background: var(--danger); margin-left: 10px;">Delete All Data</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- 1. State Management (LocalStorage) ---
+        let appData = JSON.parse(localStorage.getItem('studentBurnoutData')) || {
+            profile: { name: 'Student', course: '', year: '' },
+            history: [],
+            streak: 0,
+            lastCheckIn: null
+        };
+
+        // --- 2. Navigation Logic ---
+        function switchTab(tabId) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+
+            if(tabId === 'analytics') renderChart();
+        }
+
+        // --- 3. Profile Management ---
+        function saveProfile() {
+            appData.profile.name = document.getElementById('profName').value || 'Student';
+            appData.profile.course = document.getElementById('profCourse').value;
+            appData.profile.year = document.getElementById('profYear').value;
+            saveData();
+            updateUI();
+            alert('Profile Saved Successfully!');
+        }
+
+        // --- 4. Burnout Calculation Logic ---
+        function calculateBurnoutScore(stress, sleep, study, motivation) {
+            // Weights: Stress is high impact, Sleep deprivation is high impact, Motivation acts inversely
+            let score = 0;
+            score += (stress / 10) * 40; // Max 40 points
+            score += ((10 - motivation) / 10) * 30; // Max 30 points
+            
+            if (sleep < 6) score += 20;
+            else if (sleep < 7) score += 10;
+            
+            if (study > 10) score += 10; // Overworking
+
+            score = Math.min(Math.max(Math.round(score), 0), 100);
+
+            let category = score < 40 ? 'Healthy' : score < 70 ? 'Moderate Risk' : 'High Risk';
+            return { score, category };
+        }
+
+        function generateRecommendations(category, sleep, stress, study) {
+            let recs = [];
+            if (sleep < 7) recs.push("💤 <b>Sleep Deficit:</b> Try to get at least 7-8 hours of sleep to help your brain recover.");
+            if (stress >= 7) recs.push("🧘 <b>High Stress:</b> Take a 15-minute break. Try deep breathing or a short walk.");
+            if (study >= 8) recs.push("📚 <b>Study Fatigue:</b> You've been studying a lot! Remember to use the Pomodoro technique to avoid mental exhaustion.");
+            
+            if (recs.length === 0 && category === 'Healthy') {
+                return "🌟 Great job! You are maintaining healthy academic habits. Keep it up!";
+            }
+            return recs.join("<br><br>");
+        }
+
+        // --- 5. Form Submission ---
+        document.getElementById('checkInForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const today = new Date().toLocaleDateString();
+            
+            // Check if already submitted today
+            if(appData.history.length > 0 && appData.history[appData.history.length-1].date === today) {
+                alert("You have already checked in today! Data will be overwritten.");
+                appData.history.pop(); // Remove last entry to overwrite
+            }
+
+            const entry = {
+                date: today,
+                mood: document.getElementById('mood').value,
+                stress: parseInt(document.getElementById('stress').value),
+                sleep: parseFloat(document.getElementById('sleep').value),
+                study: parseFloat(document.getElementById('study').value),
+                motivation: parseInt(document.getElementById('motivation').value),
+                notes: document.getElementById('notes').value
+            };
+
+            const burnout = calculateBurnoutScore(entry.stress, entry.sleep, entry.study, entry.motivation);
+            entry.score = burnout.score;
+            entry.category = burnout.category;
+
+            appData.history.push(entry);
+            
+            // Streak Logic
+            const yesterday = new Date();
+            yesterday.setDate(yesterday.getDate() - 1);
+            if (appData.lastCheckIn === yesterday.toLocaleDateString()) {
+                appData.streak++;
+            } else if (appData.lastCheckIn !== today) {
+                appData.streak = 1;
+            }
+            appData.lastCheckIn = today;
+
+            saveData();
+            updateUI();
+            switchTab('dashboard');
+            document.getElementById('checkInForm').reset();
+        });
+
+        // --- 6. UI Updates ---
+        function updateUI() {
+            // Profile Init
+            document.getElementById('dashName').innerText = appData.profile.name;
+            document.getElementById('profName').value = appData.profile.name !== 'Student' ? appData.profile.name : '';
+            document.getElementById('profCourse').value = appData.profile.course;
+            document.getElementById('profYear').value = appData.profile.year;
+
+            // Dash Stats
+            document.getElementById('dashStreak').innerText = appData.streak;
+
+            if (appData.history.length > 0) {
+                const latest = appData.history[appData.history.length - 1];
+                document.getElementById('dashScore').innerText = latest.score + '%';
+                document.getElementById('dashMood').innerText = latest.mood.split(' ')[1]; // Get just emoji
+                
+                const statusBadge = document.getElementById('dashStatus');
+                statusBadge.innerText = latest.category;
+                statusBadge.className = 'status-badge ' + 
+                    (latest.category === 'Healthy' ? 'status-healthy' : 
+                     latest.category === 'Moderate Risk' ? 'status-moderate' : 'status-high');
+
+                document.getElementById('recommendationBox').innerHTML = generateRecommendations(latest.category, latest.sleep, latest.stress, latest.study);
+            }
+
+            // Populate History Table
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '';
+            // Show last 10 entries reversed
+            [...appData.history].reverse().slice(0, 10).forEach(entry => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${entry.date}</td>
+                        <td>${entry.mood}</td>
+                        <td>${entry.stress}/10</td>
+                        <td>${entry.sleep}</td>
+                        <td>${entry.study}</td>
+                        <td><strong>${entry.category}</strong> (${entry.score}%)</td>
+                    </tr>
+                `;
+            });
+        }
+
+        // --- 7. Analytics Chart (Chart.js) ---
+        let chartInstance = null;
+        function renderChart() {
+            if (appData.history.length === 0) return;
+
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            const dates = appData.history.map(e => e.date).slice(-7); // Last 7 days
+            const stressData = appData.history.map(e => e.stress).slice(-7);
+            const motivationData = appData.history.map(e => e.motivation).slice(-7);
+
+            if(chartInstance) chartInstance.destroy();
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: dates,
+                    datasets: [
+                        {
+                            label: 'Stress Level',
+                            data: stressData,
+                            borderColor: '#EF4444',
+                            tension: 0.3
+                        },
+                        {
+                            label: 'Motivation Level',
+                            data: motivationData,
+                            borderColor: '#10B981',
+                            tension: 0.3
+                        }
+                    ]
+                },
+                options: { responsive: true, scales: { y: { min: 0, max: 10 } } }
+            });
+        }
+
+        // --- 8. Data Management ---
+        function saveData() {
+            localStorage.setItem('studentBurnoutData', JSON.stringify(appData));
+        }
+
+        function exportDataJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData, null, 2));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "wellbeing_data.json");
+            dlAnchorElem.click();
+        }
+
+        function clearData() {
+            if(confirm("Are you sure you want to delete all history? This cannot be undone.")) {
+                localStorage.removeItem('studentBurnoutData');
+                location.reload();
+            }
+        }
+
+        // Initialize on load
+        updateUI();
+    </script>
+</body>
+</html>
